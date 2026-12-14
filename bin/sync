@@ -1,0 +1,25 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+require __DIR__ . '/../vendor/autoload.php';
+
+use EnrolmentSync\Config;
+use EnrolmentSync\Database\Connection;
+use EnrolmentSync\Database\Schema;
+
+$command = $argv[1] ?? null;
+
+if ($command !== 'create-schema') {
+    fwrite(STDERR, "Usage:\n  php bin/sync create-schema\n");
+    exit(2); // 2 = wrong arguments
+}
+
+try {
+    Schema::create(Connection::create(Config::fromEnv()));
+    echo "Schema is ready.\n";
+} catch (PDOException $e) {
+    fwrite(STDERR, 'Database error: ' . $e->getMessage() . "\n");
+    exit(1); // 1 = runtime failure
+}
