@@ -67,3 +67,7 @@ Each entry: what was wrong or unclear, the impact, and what I did.
 
 ## 18. Course codes
 - **Decision:** trimmed and uppercased. There is no list of courses in the brief, so nothing checks that a course exists.
+## 19. Names with a hyphen or apostrophe (refines 15)
+- **Problem:** the first name rule only fixed names that were entirely lowercase or uppercase, so `mary-jane o'BRIEN` (mixed) stayed unchanged, although it is clearly wrong.
+- **Decision:** in a name that is already mixed case, ordinary words are still left alone (`McDonald`, `van der Berg`), but in words containing a hyphen or apostrophe each part is fixed if it is entirely lowercase or uppercase. `mary-jane o'BRIEN` becomes `Mary-Jane O'Brien`, and `McDonald-smith` becomes `McDonald-Smith`.
+- **Why not "always capitalise after - and '":** the rest of the part must be fixed as well (`BRIEN` to `Brien`), and lowercasing everything would break names like `McDonald`.
