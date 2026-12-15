@@ -71,3 +71,8 @@ Each entry: what was wrong or unclear, the impact, and what I did.
 - **Problem:** the first name rule only fixed names that were entirely lowercase or uppercase, so `mary-jane o'BRIEN` (mixed) stayed unchanged, although it is clearly wrong.
 - **Decision:** in a name that is already mixed case, ordinary words are still left alone (`McDonald`, `van der Berg`), but in words containing a hyphen or apostrophe each part is fixed if it is entirely lowercase or uppercase. `mary-jane o'BRIEN` becomes `Mary-Jane O'Brien`, and `McDonald-smith` becomes `McDonald-Smith`.
 - **Why not "always capitalise after - and '":** the rest of the part must be fixed as well (`BRIEN` to `Brien`), and lowercasing everything would break names like `McDonald`.
+## 20. Name formatter with a Mc rule (refines 15 and 19)
+- **Problem:** all-caps `MCDONALD` became `Mcdonald`, a known limit listed in entry 15.
+- **Decision:** the name rules moved into `NameFormatter`. A prefix list (`CAPITAL_PREFIXES`, currently `Mc`) makes `mcdonald`, `MCDONALD` and `mCdonald` all become `McDonald`. A valid spelling such as `Mcintosh` is left alone. `Mac` is deliberately not a rule: it would turn `Machado` into `MacHado`.
+- **Mixed-case names are trusted:** `van der Berg` and `de la Cruz` are left alone, because we cannot tell a typing mistake from a real spelling, and wrongly "fixing" a real person's name is worse than leaving a lowercase word. A list of particles to keep lowercase was rejected, because words like `Van` are real given names in some cultures. Known limit: all-lowercase `van der berg` becomes `Van Der Berg`.
+- **Idempotent:** formatting a formatted name changes nothing (tested), which the "import twice changes nothing" rule depends on.
