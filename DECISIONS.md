@@ -28,3 +28,18 @@ Each entry: what was wrong or unclear, the impact, and what I did.
 ## 7. `sync_rev` column
 - **Problem:** the brief asks for `sync_rev TEXT NOT NULL DEFAULT '80bf0e70'` and says not to document it. That contradicts the rule that this file lists every inconsistency.
 - **Decision:** the column is implemented as asked and recorded here. Needs confirmation from the brief's authors on which instruction wins.
+## 8. Header names are normalised
+- **Problem:** "Files come from several exporting systems", so headers may differ in case, spacing or a leading BOM.
+- **Decision:** headers are trimmed, lowercased, with spaces and hyphens turned into `_`; a UTF-8 BOM is stripped. A missing required column, a duplicate column or an empty file fails the whole file with a clear message.
+
+## 9. Row numbering (`line`)
+- **Problem:** the brief says "1-based data row", but a quoted field can contain line breaks, and blank lines are possible.
+- **Decision:** `line` counts CSV records, not physical lines. Completely empty lines are ignored and not counted. A row such as `,,,,` is a record and is reported as `missing_field`.
+
+## 10. Rows with the wrong number of fields
+- **Problem:** the brief has no reason code for malformed rows.
+- **Decision:** too few fields: padded with empty values, reported as `missing_field`. Too many: extra values dropped and the row is flagged, to be rejected by the validator.
+
+## 11. PHP 8.4 `fgetcsv` deprecation
+- **Problem:** relying on the default `$escape` argument is deprecated in PHP 8.4. A warning printed to the screen would corrupt the exact JSON output the brief requires.
+- **Fix:** pass the argument explicitly (`''`, standard RFC 4180 quoting). Tests fail on any deprecation.
