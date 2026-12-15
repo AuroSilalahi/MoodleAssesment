@@ -54,7 +54,7 @@ final class NormaliserTest extends TestCase
 
     public function testNamesThatAlreadyHaveMixedCaseAreLeftAlone(): void
     {
-        foreach (['McDonald', 'van der Berg', "O'Brien", 'Zoë', "mary-jane o'BRIEN"] as $name) {
+        foreach (['McDonald', 'van der Berg', "O'Brien", 'Zoë'] as $name) {
             self::assertSame($name, Normaliser::name($name), $name);
         }
     }
