@@ -60,54 +60,9 @@ final class Normaliser
             && preg_match(self::DOMAIN_PATTERN, $domain) === 1;
     }
 
-    /**
-     * Fixes the capital letters of a name without damaging names that are already right.
-     *
-     * 1. Whole name lowercase or uppercase: capitalise every part ("mary-jane o'brien" -> "Mary-Jane O'Brien").
-     * 2. Mixed case: ordinary words are left alone ("McDonald", "van der Berg"), but in words with a
-     *    hyphen or apostrophe each part is fixed if it is entirely lowercase or uppercase
-     *    ("mary-jane o'BRIEN" -> "Mary-Jane O'Brien", while "McDonald-smith" -> "McDonald-Smith").
-     */
     public static function name(string $value): string
     {
-        $name = self::clean($value);
-
-        if (self::isSingleCase($name)) {
-            return (string) preg_replace_callback(
-                '/(^|[\s\-\x27\x{2019}])(\p{L})/u',
-                static fn (array $m): string => $m[1] . mb_strtoupper($m[2]),
-                mb_strtolower($name),
-            );
-        }
-
-        $words = explode(' ', $name);
-        foreach ($words as $i => $word) {
-            if (preg_match('/[\-\x27\x{2019}]/u', $word) === 1) {
-                $words[$i] = self::fixParts($word);
-            }
-        }
-
-        return implode(' ', $words);
-    }
-
-    /** True when the text has letters and they are all lowercase or all uppercase. */
-    private static function isSingleCase(string $text): bool
-    {
-        return preg_match('/\p{L}/u', $text) === 1
-            && ($text === mb_strtolower($text) || $text === mb_strtoupper($text));
-    }
-
-    /** Splits "mary-jane" or "o'BRIEN" at the - or ' and capitalises each single-case part. */
-    private static function fixParts(string $word): string
-    {
-        $parts = preg_split('/([\-\x27\x{2019}])/u', $word, -1, PREG_SPLIT_DELIM_CAPTURE);
-        foreach ($parts as $i => $part) {
-            if (self::isSingleCase($part)) {
-                $parts[$i] = mb_strtoupper(mb_substr($part, 0, 1)) . mb_strtolower(mb_substr($part, 1));
-            }
-        }
-
-        return implode('', $parts);
+        return NameFormatter::format(self::clean($value));
     }
 
     public static function courseCode(string $value): string

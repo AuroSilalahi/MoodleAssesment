@@ -59,11 +59,6 @@ final class NormaliserTest extends TestCase
         }
     }
 
-    public function testKnownLimit_AllCapsMcNameLosesItsInnerCapital(): void
-    {
-        self::assertSame('Mcdonald', Normaliser::name('MCDONALD'));
-    }
-
     public function testNameWhitespaceIsCollapsed(): void
     {
         self::assertSame('Anne Marie', Normaliser::name("  Anne \t  Marie "));
