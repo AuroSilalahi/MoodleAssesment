@@ -43,3 +43,27 @@ Each entry: what was wrong or unclear, the impact, and what I did.
 ## 11. PHP 8.4 `fgetcsv` deprecation
 - **Problem:** relying on the default `$escape` argument is deprecated in PHP 8.4. A warning printed to the screen would corrupt the exact JSON output the brief requires.
 - **Fix:** pass the argument explicitly (`''`, standard RFC 4180 quoting). Tests fail on any deprecation.
+## 12. No reason code for an unknown role or status
+- **Problem:** the brief lists exactly 8 reason codes and says the JSON must have "exactly this shape". Values like `professor` or `inactive` fit none of them.
+- **Decision:** use `missing_field` (the field has no usable value) and keep a precise human message ("role 'professor' is not one of: student, teacher, assistant") for the UI, rejects.csv and text output. No ninth code is invented, so automated checks of the code list still pass. To confirm with the brief's authors.
+
+## 13. Order of validation checks
+- **Problem:** a row can break several rules at once, and the brief does not say which reason wins.
+- **Decision:** follow the order the brief lists: invalid_email, then missing_field, then bad_date, then ends_before_start. An empty email is `missing_field` (nothing to validate); a non-empty broken email is `invalid_email`. A row with too many fields is rejected first as `missing_field`, because its columns may be shifted.
+
+## 14. Email rules
+- **Decision:** trim and lowercase. Valid means exactly one `@`, a local part made of allowed characters with dots only between parts, and a domain with at least two labels. Gmail dots and `+tags` are NOT removed: at other providers they are different mailboxes, so removing them would merge different people. Emails are normalised before any comparison, so `USER15@EXAMPLE.COM` and `user15@example.com` are the same person (lines 15 and 16 of the sample).
+
+## 15. Name rules
+- **Decision:** trim, collapse whitespace (including non-breaking spaces), remove invisible characters. The case is fixed only when the whole name is lowercase or uppercase; mixed-case names (`McDonald`, `van der Berg`) are left alone.
+- **Known limits:** `MCDONALD` becomes `Mcdonald`, and `van der berg` becomes `Van Der Berg`. No simple rule is right for every name. Input that is not valid UTF-8 is read as Windows-1252, a common encoding in older exports.
+
+## 16. Date format
+- **Decision:** `YYYY-MM-DDTHH:MM[:SS[.fraction]]`, local time. A trailing `Z` or an offset such as `+13:00` is `bad_date`: the brief says "no offset", and guessing would silently shift times. Fractions of a second are dropped.
+
+## 17. Daylight saving in Pacific/Auckland
+- **Problem:** the brief gives no local time rules, but clock changes create times that do not exist and times that happen twice.
+- **Decision:** a time that does not exist (02:00-02:59 on the last Sunday of September) is `bad_date`. A time that happens twice (02:00-02:59 on the first Sunday of April) uses the first occurrence (UTC+13). PHP picks the second occurrence by default, so this is done explicitly and covered by a test.
+
+## 18. Course codes
+- **Decision:** trimmed and uppercased. There is no list of courses in the brief, so nothing checks that a course exists.
