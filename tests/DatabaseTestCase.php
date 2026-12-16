@@ -42,6 +42,14 @@ abstract class DatabaseTestCase extends TestCase
         $this->pdo->exec("DROP SCHEMA {$this->schema} CASCADE");
     }
 
+    protected function newConnection(): PDO
+    {
+        $pdo = Connection::create(Config::fromEnv());
+        $pdo->exec("SET search_path TO {$this->schema}");
+
+        return $pdo;
+    }
+
     protected function createTable(): void
     {
         Schema::create($this->pdo);
