@@ -85,3 +85,22 @@ Each entry: what was wrong or unclear, the impact, and what I did.
 - **Problem:** duplicates and conflicts need every row compared with every other row, but 200,000 rows must fit in `memory_limit=128M`.
 - **Decision:** `InFileAnalyser` reads the file twice. Pass 1 stores one small integer per (email, course) pair (which roles appeared and how many rows); pass 2 decides each row and forgets a pair after its last row. Measured: 25 MB at 200,000 rows and 50 MB at 500,000 rows (`scripts/benchmark_analyse.php`).
 - **Limits:** memory grows with the number of distinct (email, course) pairs, at roughly 100 bytes each, so about a million pairs would approach the limit. Every row is validated twice, which costs time (9 s for 200,000 rows). An exact alternative for much bigger files would be to do the counting in PostgreSQL.
+
+## 23. Rows in the database that are missing from the file
+- **Problem:** the brief says "the file is the source of truth: after an import, the database must match the file", but its actions (create, update, unchanged, skip, conflict) and eight reason codes have nothing for removing or suspending a row. Read literally it would delete everything the file does not mention, and a partial export (one course) would wipe out the rest.
+- **Decision:** rows in the database that are not in the file are left untouched. An import only creates and updates the rows it contains, so the database matches the file for every row in the file. A `--suspend-missing` option would be a small addition later. To be confirmed with the brief's authors.
+
+## 24. A role change against stored data
+- **Problem:** the schema allows one role per person per course, and the brief's only conflict code (`role_conflict_in_file`) is about rows of the same file.
+- **Decision:** a different role in the file than in the database is an ordinary `update` under the same freshness rule as any other change, and the preview shows it (`role: teacher -> student`). The `conflict` action is therefore only used for `role_conflict_in_file`.
+
+## 25. Unchanged, update and equal timestamps
+- **Decision:** a row is `unchanged` when first name, last name, role, status, start, end, `source_updated_at`, notes and extra columns all match the stored row after cleaning. If the file's `source_updated_at` is older than the stored one the row is skipped and the stored values are kept (the brief). If it is equal, the file wins, because the brief only protects against older data and this is what makes a second import of the same file change nothing. If only `source_updated_at` is newer, the row is still an `update`, so the stored time moves forward and an older row cannot win later.
+
+## 26. Reason codes for results against the database
+- **Problem:** the brief defines `ok` as "the row is valid and is created", and `stale_source` only for rows of the same file. It gives no code for an update, an unchanged row or a row older than the stored one.
+- **Decision:** `update` and `unchanged` use `ok` ("valid and accepted"); a file row older than the stored row is `skip` with `stale_source`. No ninth code is invented, because the brief says the reason is one of its eight. The human-readable message says what changes or why the row was kept. To be confirmed with the brief's authors.
+
+## 27. Reading the database: batches, read-only dry run, missing table
+- **Decision:** `DiffClassifier` looks up stored rows 500 at a time with one query, comparing `(email, course_code)` pairs together so the unique index is used and email and course can never be matched separately. Only the current batch is in memory: 26 MB for a 200,000 row file with 150,000 rows already stored (`scripts/benchmark_plan.php`). Planning only reads; it never writes and never creates the table. If the table does not exist yet, the database is treated as empty, because reviewers may dry-run before `create-schema`.
+- **Limit:** the plan is a snapshot. Another import can change the database before apply runs, so apply must check again inside its own transaction (Step 10).
