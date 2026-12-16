@@ -18,10 +18,16 @@ final class GroupIndex
     /** @var array<string, int> */
     private array $entries = [];
 
+    public static function key(string $email, string $courseCode): string
+    {
+        return $email . "\0" . $courseCode; // NUL cannot appear in either value
+    }
+
     public static function keyFor(ValidRow $row): string
     {
-        return $row->email . "\0" . $row->courseCode; // NUL cannot appear in either value
+        return self::key($row->email, $row->courseCode);
     }
+
 
     public function add(string $key, string $role): void
     {
