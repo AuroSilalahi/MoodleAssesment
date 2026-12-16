@@ -1,0 +1,22 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+require __DIR__ . '/../vendor/autoload.php';
+
+use EnrolmentSync\Config;
+use EnrolmentSync\Database\Connection;
+use EnrolmentSync\Import\ImportLog;
+use EnrolmentSync\Mcp\ImportTools;
+use EnrolmentSync\Mcp\Server;
+
+ini_set('display_errors', 'stderr');
+
+$tools = new ImportTools(
+    static fn () => Connection::create(Config::fromEnv()),
+    getenv('MCP_IMPORT_ROOT') ?: (string) getcwd(),
+    ImportLog::fromEnvironment(),
+);
+
+(new Server($tools))->run(STDIN, STDOUT);
