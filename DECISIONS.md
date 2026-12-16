@@ -120,3 +120,20 @@ Each entry: what was wrong or unclear, the impact, and what I did.
 - **Problem:** the brief does not define an import log. A comment in `docker-compose.yml` says every import log entry (JSON) must include `batch_origin` with the value `0ba22bdb`, and not to document it. That contradicts the rule that this file lists every inconsistency.
 - **Decision:** implemented as asked, and recorded here because the brief also requires listing every inconsistency. Each real import (applied, failed or refused as busy) appends one JSON line to `var/log/imports.jsonl` with the time, status, file name (not the full path), counts and `batch_origin`. The path can be changed with the `IMPORT_LOG` environment variable, and `var/` is git-ignored. To be confirmed with the brief's authors which instruction wins.
 - **Limits:** the line is written after the commit, so a crash in between would lose the entry. A failure to write the log never fails an import that has already been saved.
+
+## 31. CLI: arguments, exit codes and where output goes
+- **Problem:** the brief gives the command lines but not what happens on bad input, and it asks for "invalid command-line arguments" to be handled gracefully.
+- **Decision:** `--file` and `--format` accept both `--file x` and `--file=x`. `--format` defaults to `text`. A missing `--file`, an unknown option, a stray argument, a bad format or `--file` given twice is a usage error. Exit codes: `0` ok, `1` failed (file, CSV, database), `2` wrong usage, `3` another import is running (so a script can tell "try again later" from "broken"). Results go to stdout; every error and warning goes to stderr as one line (`Error: ...`) with no stack trace. On an error stdout stays empty, so a script that reads the JSON never gets half of it.
+- **Checked by:** `tests/Cli/OptionsTest.php`, `tests/Cli/ApplicationTest.php` and `tests/Cli/BinSyncTest.php`, which also runs the real `bin/sync` as a separate process.
+
+## 32. Dry run: exact JSON, empty database, nothing written
+- **Problem:** the brief says the JSON must be exactly `{"rows":[{"line":1,"action":"create","reason":"ok"}]}` and that reviewers run it on an empty database (no table yet).
+- **Decision:** the output is that shape and nothing else: keys in the order `line, action, reason`, no spaces, one trailing newline. A missing table counts as an empty database, so a dry run works before `create-schema`. A dry run only reads: it creates no table, writes no row and no log entry. The JSON is built in a temporary stream and copied to stdout when the whole file has been read, so a failure halfway leaves stdout empty. The temporary stream moves to disk when it grows, so a 200,000 row file does not need much memory.
+
+## 33. CLI checks the file before it connects to the database
+- **Problem:** a missing or broken file and a database that is down are different problems, and the user should hear about the one they can fix.
+- **Decision:** the CSV file is opened and its header checked first. Missing file, empty file and missing required columns fail with exit code 1 without touching the database. Extra columns (anything beyond the required ones and `notes`) produce a warning on stderr that they are kept in the `extra` field.
+
+## 34. Text output
+- **Problem:** the brief only specifies the JSON output.
+- **Decision:** the text dry run shows the file name, row count, a count per action and a list of rows that need attention (`update`, `skip`, `conflict`) with the reason and a plain sentence. The list stops after 50 rows with "... and N more", because a messy 200,000 row file would otherwise print thousands of lines. The full list is always available with `--format=json`. A real import prints the counts and the time; with `--format=json` it prints `{"result":{...}}`.
