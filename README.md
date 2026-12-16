@@ -76,6 +76,38 @@ Errors are printed to stderr as one line, and stdout stays empty on an error.
 Errors are `{"error":{"code":"...","message":"..."}}` with a matching status (400, 404, 405, 409 when
 another import is running, 413, 422, 503, 500).
 
+## MCP server (optional)
+
+`bin/mcp-server` exposes the import core to an AI agent or other MCP client over stdio, with two tools:
+
+- `preview_import` (`file`): checks the file against the database, changes nothing, and returns a summary, the rows that need
+  attention and a **token**.
+- `apply_import` (`file`, `token`): imports the file. It refuses to run unless the token was issued by `preview_import` for the same
+  file and the file has not changed since. A token works once.
+
+Start it (the client normally does this for you):
+
+```bash
+docker compose run --rm -T api php bin/mcp-server
+```
+
+Example client configuration:
+
+```json
+{
+  "mcpServers": {
+    "enrolment-sync": {
+      "command": "docker",
+      "args": ["compose", "run", "--rm", "-T", "api", "php", "bin/mcp-server"],
+      "cwd": "/path/to/MoodleAssesment"
+    }
+  }
+}
+```
+
+The server only reads files inside the project folder (or the folder in `MCP_IMPORT_ROOT`), so file paths are relative to the
+project, for example `sample/enrolments_sample.csv`.
+
 ## Running the tests
 
 ```bash
@@ -104,6 +136,7 @@ Everything is read from environment variables, and nothing is hard-coded.
 | `DB_PASSWORD` | `sync` | database password |
 | `IMPORT_LOG` | `var/log/imports.jsonl` | where the import log is written (one JSON line per import) |
 | `UPLOAD_DIR` | `var/uploads` | where uploaded files are kept for the preview and apply steps |
+| `MCP_IMPORT_ROOT` | the working directory | the only folder the MCP server may read files from |
 | `API_TARGET` | `http://localhost:8080` | where the Vite dev server forwards `/api` (set to `http://api:8080` in Docker) |
 
 `docker compose` takes `DB_USER`, `DB_PASSWORD` and `DB_NAME` from your shell or a `.env` file.
@@ -127,6 +160,7 @@ bin/sync              command line entry point
 public/index.php      HTTP API entry point
 src/Cli               argument parsing and the CLI application
 src/Http              request, response and the API
+src/Mcp               MCP server: preview_import and apply_import
 src/Import            reading, validating, comparing and applying (the shared core)
 src/Database          connection, schema, queries, writer, import lock
 web/                  React + TypeScript (Vite) UI
@@ -146,4 +180,3 @@ The full list with reasons is in `DECISIONS.md`. The main ones:
 - Each preview page asks the server to plan the whole file again, so filtering a 200,000 row file takes
   several seconds. The totals are shown at once.
 - PHP's built-in server and Vite's dev server are development servers.
-- The optional MCP server was not built.
