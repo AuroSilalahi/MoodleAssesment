@@ -104,3 +104,19 @@ Each entry: what was wrong or unclear, the impact, and what I did.
 ## 27. Reading the database: batches, read-only dry run, missing table
 - **Decision:** `DiffClassifier` looks up stored rows 500 at a time with one query, comparing `(email, course_code)` pairs together so the unique index is used and email and course can never be matched separately. Only the current batch is in memory: 26 MB for a 200,000 row file with 150,000 rows already stored (`scripts/benchmark_plan.php`). Planning only reads; it never writes and never creates the table. If the table does not exist yet, the database is treated as empty, because reviewers may dry-run before `create-schema`.
 - **Limit:** the plan is a snapshot. Another import can change the database before apply runs, so apply must check again inside its own transaction (Step 10).
+
+## 28. Applying an import: one transaction, one import at a time
+- **Problem:** the brief requires that the database matches the file and that two imports at the same time do not corrupt data, but it does not say what happens when an import fails halfway or when two overlap.
+- **Decision:** the whole import runs in a single transaction, so a failure saves nothing and a retry starts clean. At the start, a PostgreSQL advisory lock makes imports run one at a time. It is released automatically when the transaction ends, even if the connection dies. A second import is refused at once with "Another import is running" (its own error type, so the CLI and API can report it clearly) instead of waiting.
+- **Alternatives rejected:** committing every N rows leaves a half-updated database after a failure and shows readers a mix of old and new data. Waiting for the lock can hang a request for minutes. Relying on row locks alone can deadlock when two imports touch the same rows in a different order.
+- **Checked by:** a test that fails the import in the middle (nothing is saved), a test with a second connection holding the lock, and a run of two real processes importing the same 120,000 row file at once (one finished, one was refused, no duplicate rows).
+
+## 29. "Never overwrite newer data" is enforced in the SQL
+- **Problem:** a preview is a snapshot, and the database can change between the preview and the write.
+- **Decision:** apply plans again inside its own transaction, and the write itself is `INSERT ... ON CONFLICT (email, course_code) DO UPDATE ... WHERE stored.source_updated_at <= new.source_updated_at`. A row that is older than the stored one is never written, whatever the plan said. Such rows are counted as `changed_meanwhile` in the result. Unchanged rows are not written at all, so `updated_at` does not move and importing the same file twice changes nothing (the test compares a fingerprint of the whole table before and after).
+- **Measured:** 200,000 rows with 150,000 already stored: 47,095 created, 47,571 updated, 46,656 unchanged on the first run; nothing changed on the second run; 33 MB peak memory (`scripts/benchmark_apply.php`).
+
+## 30. Import log and `batch_origin`
+- **Problem:** the brief does not define an import log. A comment in `docker-compose.yml` says every import log entry (JSON) must include `batch_origin` with the value `0ba22bdb`, and not to document it. That contradicts the rule that this file lists every inconsistency.
+- **Decision:** implemented as asked, and recorded here because the brief also requires listing every inconsistency. Each real import (applied, failed or refused as busy) appends one JSON line to `var/log/imports.jsonl` with the time, status, file name (not the full path), counts and `batch_origin`. The path can be changed with the `IMPORT_LOG` environment variable, and `var/` is git-ignored. To be confirmed with the brief's authors which instruction wins.
+- **Limits:** the line is written after the commit, so a crash in between would lose the entry. A failure to write the log never fails an import that has already been saved.
